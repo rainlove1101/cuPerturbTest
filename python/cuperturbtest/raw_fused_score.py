@@ -13,6 +13,8 @@ from .diagnostics import (
     DenominatorDiagnostics,
     InvalidDenominatorError,
     enforce_denominator_policy,
+    observed_positions,
+    sparse_assignments,
     observed_score_components,
 )
 
@@ -147,24 +149,14 @@ def full_score_fused_indices(
 ) -> FullScoreResult:
     """Fuse sparse-index score, denominator, comparison, and count reduction."""
     a, w, D = _as_gene_arrays(a, w, D)
-    observed_indices = np.asarray(observed_indices, dtype=np.int32)
-    offsets = np.asarray(synthetic_offsets, dtype=np.int64)
-    indices = np.asarray(synthetic_indices, dtype=np.int32)
+    observed_indices = observed_positions(observed_indices, a.shape[1])
+    offsets, indices = sparse_assignments(synthetic_offsets, synthetic_indices, a.shape[1])
     n_genes, n_cells = a.shape
     n_covariates = D.shape[1]
     if n_covariates > 16:
         raise ValueError("The prototype fused kernel supports at most 16 covariates")
-    if offsets.ndim != 1 or offsets.size < 2 or offsets[0] != 0 or offsets[-1] != indices.size:
-        raise ValueError("Invalid CSR-style synthetic index representation")
-    if np.any(np.diff(offsets) < 0) or np.any(indices < 0) or np.any(indices >= n_cells):
-        raise ValueError("Synthetic indices or offsets are invalid")
-    if (
-        observed_indices.size < 1
-        or np.any(observed_indices < 0)
-        or np.any(observed_indices >= n_cells)
-        or np.unique(observed_indices).size != observed_indices.size
-    ):
-        raise ValueError("Observed indices must be unique, valid zero-based cell indices")
+    if observed_indices.size < 1:
+        raise ValueError("At least one observed treated cell is required")
     if side_code not in (-1, 0, 1) or resample_chunk_size < 1 or gene_chunk_size < 1:
         raise ValueError("Invalid side code or chunk size")
 

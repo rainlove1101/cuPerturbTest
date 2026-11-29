@@ -7,7 +7,7 @@ from typing import Hashable
 
 import numpy as np
 
-from .diagnostics import require_observed_support
+from .diagnostics import complete_donor_labels, require_observed_support
 
 
 @dataclass(frozen=True)
@@ -248,7 +248,7 @@ def sample_donor_block_conditional_indices(
     """Sample donor blocks as sparse indices with fixed total output width."""
 
     probabilities = np.asarray(probabilities, dtype=np.float64)
-    donor_ids = np.asarray(donor_ids)
+    donor_ids = complete_donor_labels(donor_ids)
     observed = np.asarray(observed)
     if probabilities.ndim != 1 or donor_ids.ndim != 1 or observed.ndim != 1:
         raise ValueError("probabilities, donor_ids, and observed must be vectors")

@@ -30,6 +30,16 @@ Rscript scripts/phase7/run_integrated.R "$INPUT" low "$PAIRS" output_gpu_low gpu
 
 The four-donor adapter and analysis are in scripts/phase14. The two-donor screen in scripts/phase11/run_schmidt_donor_analysis.R applies its eligibility criteria in the same non-targeting cell coordinates used for inference. The supplementary example provides compact input for running the four-donor analysis without downloading the full study.
 
+## Standard real-panel controls and adaptive discovery
+
+From the repository root, run the following Linux command once for the Papalexi panel (MODE=low) and once for Gasperini (MODE=high). INPUT is the prepared R object and PAIRS is the corresponding low-pairs-2048.csv or high-pairs-2048.csv from the supplement. OUT must be a new directory. The study used the pinned SCEPTRE version and CuPy environment above.
+
+~~~sh
+bash scripts/reproduce_standard_panel.sh "$MODE" "$INPUT" "$PAIRS" "$OUT"
+~~~
+
+Each run assigns guides at threshold 1, applies SCEPTRE QC with a mitochondrial fraction ceiling of 0.1, and exports fitted score pieces separately for controls and discovery. For controls, the pinned SCEPTRE calibration routine requests 2,048 negative pairs with seed 20260905. The exporter retrieves passing positive and constructed negative pairs, resets the same seed and samples without replacement within either type that exceeds 2,048. R/calibration_cells.R defines the eligible-cell coordinates for low-MOI controls. The workflow joins the 5,000-draw integer counts to the selected keys and applies BH and BY to the joint positive and negative family. The adaptive discovery run uses h=1, a 1,024-draw checkpoint, BY at 0.10 and a maximum of 250,000 draws per pair. Inspect controls-adjusted.csv and anytime/pair-audit.csv in OUT. To recreate the archived candidate list, use Rscript scripts/phase6/make_real_pairs.R "$INPUT" "$MODE" 2048 candidate-pairs.csv.
+
 ## Numerical comparison and versions
 
 Starting in v0.2.1, the GPU backend counts inclusive tails using the sum of observed and resampled score uncertainty radii. Each radius depends on the eligible-cell residual, mass and nuisance-projection scales, as well as the squared denominator for the particular assignment. Scores whose order cannot be resolved within these margins count in both inclusive tails. Fixed-budget counts and sequential loss indicators use the same comparison. A nearly singular denominator may make a comparison uninformative. Use the denominator diagnostics and the strict inference entry points. The optimized kernels accept at most 16 projection rows after categorical covariates have been expanded and reject larger designs.
@@ -39,3 +49,6 @@ Release v0.2.2 also orders the centered integer-count statistics in the secondar
 The standalone scalar R fixture in R/full_score_reference.R mirrors upstream numeric comparisons. Deployed panel analyses call the rounding-aware GPU backends. The v0.2.2 suite passed all 65 tests with CuPy 14.2.0 on an RTX 4090 (CUDA 12.x) and an RTX 5060 Ti (CUDA 13.x).
 
 Release v0.2.3 checks that an observed assignment has positive support under the supplied Bernoulli probabilities. A treated cell with probability zero or an untreated cell with probability one raises an error before inference. Deterministic probabilities consistent with the data remain supported. The numerical score kernels and the integer reference from v0.2.2 are retained. The v0.2.3 suite passed 77 tests on each of the two GPUs with CuPy 14.2.0.
+
+
+Release v0.2.4 validates the observed cell set before integer conversion, rejects repeated cells within a supplied synthetic draw, and checks donor labels for every eligible cell. Integer-valued numeric position vectors from R remain supported. The released numerical comparison rule is unchanged.

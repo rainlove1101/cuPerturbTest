@@ -8,7 +8,7 @@ from time import perf_counter
 import cupy as cp
 import numpy as np
 
-from .diagnostics import DenominatorDiagnostics
+from .diagnostics import DenominatorDiagnostics, observed_positions, sparse_assignments
 from .scheduler import ChunkPlan
 from .tail_comparison import component_errors, radius
 
@@ -92,13 +92,8 @@ def full_score_chunked(
 ) -> FullScoreResult:
     """Compute full scores without materializing the complete B-by-N matrix."""
     a, w, D = _as_gene_arrays(a, w, D)
-    observed_indices = np.asarray(observed_indices, dtype=np.int32)
-    offsets = np.asarray(synthetic_offsets, dtype=np.int64)
-    indices = np.asarray(synthetic_indices, dtype=np.int32)
-    if offsets.ndim != 1 or offsets.size < 2 or offsets[0] != 0 or offsets[-1] != indices.size:
-        raise ValueError("Invalid CSR-style synthetic index representation")
-    if np.any(np.diff(offsets) < 0) or np.any(indices < 0) or np.any(indices >= a.shape[1]):
-        raise ValueError("Synthetic indices or offsets are invalid")
+    observed_indices = observed_positions(observed_indices, a.shape[1])
+    offsets, indices = sparse_assignments(synthetic_offsets, synthetic_indices, a.shape[1])
     if side_code not in (-1, 0, 1):
         raise ValueError("side_code must be -1, 0, or 1")
     if resample_chunk_size < 1 or gene_chunk_size < 1:
@@ -106,13 +101,8 @@ def full_score_chunked(
 
     n_genes, n_cells = a.shape
     B = offsets.size - 1
-    if (
-        observed_indices.size < 1
-        or np.any(observed_indices < 0)
-        or np.any(observed_indices >= n_cells)
-        or np.unique(observed_indices).size != observed_indices.size
-    ):
-        raise ValueError("Observed indices must be unique, valid zero-based cell indices")
+    if observed_indices.size < 1:
+        raise ValueError("At least one observed treated cell is required")
     counts_left = np.zeros(n_genes, dtype=np.int64)
     counts_right = np.zeros(n_genes, dtype=np.int64)
     observed = np.empty(n_genes, dtype=np.float64)

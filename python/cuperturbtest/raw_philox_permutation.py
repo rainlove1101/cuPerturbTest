@@ -13,6 +13,7 @@ from .diagnostics import (
     DenominatorDiagnostics,
     InvalidDenominatorError,
     enforce_denominator_policy,
+    observed_positions,
     observed_score_components,
 )
 from .philox import derive_philox_key
@@ -132,7 +133,7 @@ def full_score_philox_permutation(
 ) -> FullScoreResult:
     """Generate exact fixed-size samples on device and evaluate fused full scores."""
     a, w, D = _as_gene_arrays(a, w, D)
-    observed_indices = np.asarray(observed_indices, dtype=np.int32)
+    observed_indices = observed_positions(observed_indices, a.shape[1])
     n_genes, n_cells = a.shape
     n_treated = observed_indices.size
     n_covariates = D.shape[1]

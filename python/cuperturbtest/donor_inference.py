@@ -12,6 +12,7 @@ import numpy as np
 
 from .conditional_bernoulli import sample_donor_block_conditional_indices
 from .inmemory import pack_pieces
+from .diagnostics import observed_positions
 
 
 class DonorConditionalInference:
@@ -47,18 +48,14 @@ class DonorConditionalInference:
     def prepare(self, pieces, response_ids, group, observed, pair_type="discovery"):
         a, w, D = pack_pieces(pieces)
         ids = [response_ids] if isinstance(response_ids, str) else list(response_ids)
-        observed = np.asarray(observed).reshape(-1)
+        observed = observed_positions(np.atleast_1d(observed), a.shape[1])
         if len(ids) != len(a) or len(set(ids)) != len(ids):
             raise ValueError("One unique response identifier per score piece is required")
-        if (np.any(observed != np.floor(observed)) or np.any(observed < 0)
-                or np.any(observed >= a.shape[1])
-                or np.unique(observed).size != observed.size):
-            raise ValueError("Observed indices must be unique zero-based cell positions")
         self.current = {
             "arrays": (a, w, D),
             "response_ids": [str(value) for value in ids],
             "group": str(group),
-            "observed": observed.astype(np.int32),
+            "observed": observed,
             "pair_type": str(pair_type),
         }
         return len(ids)
@@ -126,8 +123,7 @@ class DonorConditionalInference:
         current = self.current
         n_cells = current["arrays"][0].shape[1]
         probabilities = np.asarray(probabilities, dtype=np.float64).reshape(-1)
-        blocks = np.asarray(blocks).reshape(-1)
-        if probabilities.shape != (n_cells,) or blocks.shape != (n_cells,):
+        if probabilities.shape != (n_cells,) or np.shape(blocks) != (n_cells,):
             raise ValueError("Probabilities and blocks must match the selected cells")
         observed_binary = np.zeros(n_cells, dtype=np.uint8)
         observed_binary[current["observed"]] = 1

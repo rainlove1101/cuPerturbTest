@@ -13,6 +13,7 @@ from .conditional_bernoulli import exponential_tilt
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (
     observed_positions,
+    complete_donor_labels,
     require_observed_support,
     DenominatorDiagnostics,
     InvalidDenominatorError,
@@ -189,7 +190,7 @@ class _DeviceBlockPlan:
 
 def _validate_inputs(probabilities, donor_ids, observed, n_samples):
     probabilities = np.asarray(probabilities, dtype=np.float64)
-    donor_ids = np.asarray(donor_ids)
+    donor_ids = complete_donor_labels(donor_ids)
     observed = np.asarray(observed)
     if probabilities.ndim != 1 or donor_ids.ndim != 1 or observed.ndim != 1:
         raise ValueError("probabilities, donor_ids, and observed must be vectors")
@@ -433,7 +434,6 @@ def full_score_donor_conditional_streaming(
     if observed_indices.size < 1:
         raise ValueError("At least one observed treated cell is required")
     probabilities = np.asarray(probabilities, dtype=np.float64).reshape(-1)
-    donor_ids = np.asarray(donor_ids).reshape(-1)
     observed_binary = np.zeros(n_cells, dtype=np.uint8)
     observed_binary[observed_indices] = 1
     probabilities, donor_ids, observed_binary, _ = _validate_inputs(

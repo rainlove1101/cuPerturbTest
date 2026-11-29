@@ -7,15 +7,85 @@ from dataclasses import dataclass
 import numpy as np
 
 
+def _integer_vector(values, upper):
+    if np.ma.is_masked(values):
+        return False
+    v = np.asarray(values)
+    return (v.ndim == 1 and v.dtype.kind in "fiu"
+            and (v.dtype.kind != "f" or (np.isfinite(v).all() and np.equal(v, np.floor(v)).all()))
+            and not np.any(v < 0) and not np.any(v > upper))
+
+
+def sparse_assignments(offsets, indices, n_cells):
+    """Validate each CSR row as a binary assignment before narrowing its positions."""
+    if not _integer_vector(indices, min(n_cells - 1, np.iinfo(np.int32).max)):
+        raise ValueError("Synthetic indices must be valid integer cell positions")
+    indices = np.asarray(indices, dtype=np.int32)
+    if not _integer_vector(offsets, indices.size):
+        raise ValueError("Synthetic offsets must be integer positions in the index vector")
+    offsets = np.asarray(offsets, dtype=np.int64)
+    if (offsets.size < 2 or offsets[0] != 0 or offsets[-1] != indices.size
+            or np.any(offsets[1:] < offsets[:-1])):
+        raise ValueError("Invalid CSR-style synthetic offsets")
+    # Bound temporary storage. Keys encode the row as well as the cell, so
+    # a repeated position in separate draws is valid.
+    start = 0
+    while start < offsets.size - 1:
+        stop = max(start + 1, int(np.searchsorted(offsets, offsets[start] + 1_000_000, side="right") - 1))
+        stop = min(stop, start + 1_000_000)
+        row_ids = np.repeat(np.arange(stop - start, dtype=np.int64), np.diff(offsets[start:stop + 1]))
+        keys = row_ids * np.int64(n_cells) + indices[offsets[start]:offsets[stop]]
+        keys.sort()
+        if np.any(keys[1:] == keys[:-1]):
+            raise ValueError("Synthetic indices must be unique within each draw")
+        start = stop
+    return offsets, indices
+
+
+def complete_donor_labels(labels):
+    """Require an identified donor for every eligible cell, including controls."""
+    if np.ma.is_masked(labels):
+        i = np.flatnonzero(np.ma.getmaskarray(labels))[0]
+        raise ValueError(f"Missing donor label at cell position {i}")
+    ids = np.asarray(labels)
+    if ids.ndim != 1:
+        raise ValueError("donor_ids must be a vector")
+    # Preserve missing values in mixed Python sequences before NumPy can
+    # promote them to literal character labels.
+    if ids.dtype.kind in "SU" and not isinstance(labels, np.ndarray):
+        ids = np.asarray(labels, dtype=object)
+    if ids.dtype.kind in "biu":
+        return ids
+    if ids.dtype.kind in "fc":
+        bad = ~np.isfinite(ids)
+    elif ids.dtype.kind in "mM":
+        bad = np.isnat(ids)
+    elif ids.dtype.kind in "SU":
+        bad = np.char.str_len(np.char.strip(ids)) == 0
+    else:
+        def valid(value):
+            if isinstance(value, (str, bytes)):
+                return bool(value.strip())
+            if isinstance(value, (np.datetime64, np.timedelta64)):
+                return not np.isnat(value)
+            if isinstance(value, (float, complex, np.floating, np.complexfloating)):
+                return bool(np.isfinite(value))
+            try:
+                return value is not None and bool(value == value)
+            except (ValueError, TypeError):
+                return False
+        bad = np.fromiter((not valid(value) for value in ids), dtype=bool, count=ids.size)
+    if np.any(bad):
+        raise ValueError(f"Missing donor label at cell position {np.flatnonzero(bad)[0]}")
+    return ids
+
+
 def observed_positions(indices, n_cells):
     """Validate a binary assignment's positions before converting the index dtype."""
-    indices = np.asarray(indices)
-    if (indices.ndim != 1 or indices.dtype.kind not in "fiu"
-            or np.any(~np.isfinite(indices)) or np.any(indices != np.floor(indices))
-            or np.any(indices < 0) or np.any(indices >= n_cells)
-            or np.unique(indices).size != indices.size):
+    if (not _integer_vector(indices, min(n_cells - 1, np.iinfo(np.int32).max))
+            or np.unique(indices).size != np.size(indices)):
         raise ValueError("Observed indices must be unique valid integer cell positions")
-    return indices.astype(np.int32, copy=False)
+    return np.asarray(indices, dtype=np.int32)
 
 
 def require_observed_support(probabilities, indices):
