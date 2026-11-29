@@ -50,7 +50,7 @@ def _score_tile(
     a: cp.ndarray,
     w: cp.ndarray,
     D: cp.ndarray,
-) -> cp.ndarray:
+) -> tuple[cp.ndarray, cp.ndarray]:
     numerator = assignment @ a.T
     weighted_mass = assignment @ w.T
     projection_coordinates = cp.einsum("bn,gqn->bgq", assignment, D)
