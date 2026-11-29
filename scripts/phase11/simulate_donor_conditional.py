@@ -32,13 +32,37 @@ def expit(value):
     return 1.0 / (1.0 + np.exp(-value))
 
 
-def score(assignments, residual):
-    assignments = np.asarray(assignments, dtype=np.float64)
-    totals = np.sum(assignments, axis=-1)
-    denominator = np.sqrt(totals - totals * totals / assignments.shape[-1])
-    if np.any(denominator <= 0):
-        raise RuntimeError("simulation produced a degenerate assignment score")
-    return assignments @ residual / denominator
+def left_tail_for_count_outcome(assignments, observed, outcome):
+    """Order centered-count scores exactly, even when treated totals differ.
+
+    With n cells, k treated cells and integer counts y, the score is
+    U / sqrt(n*k*(n-k)), where U = n*sum(x*y) - k*sum(y).
+    Squared signed scores can be compared by integer cross multiplication.
+    """
+    cells = outcome.size
+    total = sum(map(int, outcome))
+    if cells * total > np.iinfo(np.int64).max:
+        raise OverflowError("Count sums exceed the reference simulator's int64 range")
+    k = assignments.sum(axis=1, dtype=np.int64)
+    k_obs = int(observed.sum())
+    if np.any((k == 0) | (k == cells)) or k_obs in (0, cells):
+        raise ValueError("The centered-count score requires two nonempty arms")
+    num = cells * (assignments @ outcome) - k * total
+    obs = cells * int(observed @ outcome) - k_obs * total
+    if obs == 0:
+        return num <= 0
+    den = k * (cells - k)
+    den_obs = k_obs * (cells - k_obs)
+    # Fall back to Python integers before any squared product could overflow.
+    limit = np.iinfo(np.int64).max
+    bound = max(int(np.abs(num).max()), abs(obs)) ** 2
+    if bound * max(int(den.max()), den_obs) > limit:
+        num = num.astype(object)
+        den = den.astype(object)
+    lhs, rhs = num * num * den_obs, den * obs**2
+    if obs > 0:
+        return (num <= 0) | (lhs <= rhs)
+    return (num < 0) & (lhs >= rhs)
 
 
 def uniform_donor_samples(observed, donors, budget, rng):
@@ -84,9 +108,7 @@ def one_trial(task):
     )
     mean = np.exp(log_mean)
     size = 2.0
-    outcome = rng.negative_binomial(size, size / (size + mean)).astype(np.float64)
-    residual = outcome - np.mean(outcome)
-    observed_score = float(score(observed[None, :], residual)[0])
+    outcome = rng.negative_binomial(size, size / (size + mean)).astype(np.int64)
 
     method_samples = {
         "oracle_bernoulli": (
@@ -115,8 +137,8 @@ def one_trial(task):
         np.sum(observed[donors == donor]) for donor in np.unique(donors)
     ])
     for method, samples in method_samples.items():
-        null_scores = score(samples, residual)
-        p_value = (1 + int(np.sum(null_scores <= observed_score))) / (budget + 1)
+        losses = left_tail_for_count_outcome(samples, observed, outcome)
+        p_value = (1 + int(np.count_nonzero(losses))) / (budget + 1)
         preserves_burdens = all(
             np.all(np.sum(samples[:, donors == donor], axis=1) == donor_totals[donor])
             for donor in np.unique(donors)
