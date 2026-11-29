@@ -7,6 +7,24 @@ from dataclasses import dataclass
 import numpy as np
 
 
+def observed_positions(indices, n_cells):
+    """Validate a binary assignment's positions before converting the index dtype."""
+    indices = np.asarray(indices)
+    if (indices.ndim != 1 or indices.dtype.kind not in "fiu"
+            or np.any(~np.isfinite(indices)) or np.any(indices != np.floor(indices))
+            or np.any(indices < 0) or np.any(indices >= n_cells)
+            or np.unique(indices).size != indices.size):
+        raise ValueError("Observed indices must be unique valid integer cell positions")
+    return indices.astype(np.int32, copy=False)
+
+
+def require_observed_support(probabilities, indices):
+    """The observed assignment must have positive probability under the supplied law."""
+    treated = probabilities[indices]
+    if np.any(treated == 0) or np.count_nonzero(treated == 1) != np.count_nonzero(probabilities == 1):
+        raise ValueError("Observed assignment is outside the support of the supplied probabilities")
+
+
 class InvalidDenominatorError(RuntimeError):
     """Raised when a full-score denominator is nonpositive or too small."""
 

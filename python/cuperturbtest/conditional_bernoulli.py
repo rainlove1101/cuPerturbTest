@@ -7,6 +7,8 @@ from typing import Hashable
 
 import numpy as np
 
+from .diagnostics import require_observed_support
+
 
 @dataclass(frozen=True)
 class ConditionalBernoulliDiagnostics:
@@ -254,6 +256,7 @@ def sample_donor_block_conditional_indices(
         raise ValueError("probabilities, donor_ids, and observed must have equal length")
     if not np.all((observed == 0) | (observed == 1)):
         raise ValueError("observed must be binary")
+    require_observed_support(probabilities, np.flatnonzero(observed))
     n_samples = int(n_samples)
     if n_samples < 1:
         raise ValueError("n_samples must be positive")

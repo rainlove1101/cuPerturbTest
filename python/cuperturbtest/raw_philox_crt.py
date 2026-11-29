@@ -10,6 +10,8 @@ import numpy as np
 from .tail_comparison import reference_rows, CUDA_RADIUS
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (
+    observed_positions,
+    require_observed_support,
     DenominatorDiagnostics,
     InvalidDenominatorError,
     enforce_denominator_policy,
@@ -210,7 +212,7 @@ def full_score_philox_crt_streaming(
     """Run a matrix-free, cell-streamed Bernoulli CRT using Philox4x32-10."""
     a, w, D = _as_gene_arrays(a, w, D)
     probabilities = np.asarray(probabilities, dtype=np.float64)
-    observed_indices = np.asarray(observed_indices, dtype=np.int32)
+    observed_indices = observed_positions(observed_indices, a.shape[1])
     n_genes, n_cells = a.shape
     n_covariates = D.shape[1]
     B = int(B)
@@ -234,6 +236,7 @@ def full_score_philox_crt_streaming(
         (probabilities < 0) | (probabilities > 1)
     ):
         raise ValueError("Probabilities must be a finite length-N vector in [0, 1]")
+    require_observed_support(probabilities, observed_indices)
     if n_covariates > 16 or B < 1:
         raise ValueError("Require at most 16 covariates and B >= 1")
     if sample_index_offset < 0 or sample_index_offset + B > 0xFFFFFFFFFFFFFFFF:

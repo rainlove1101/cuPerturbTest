@@ -12,6 +12,8 @@ from .tail_comparison import reference_rows
 from .conditional_bernoulli import exponential_tilt
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (
+    observed_positions,
+    require_observed_support,
     DenominatorDiagnostics,
     InvalidDenominatorError,
     enforce_denominator_policy,
@@ -199,6 +201,7 @@ def _validate_inputs(probabilities, donor_ids, observed, n_samples):
         raise ValueError("probabilities must be finite and lie in [0, 1]")
     if not np.all((observed == 0) | (observed == 1)):
         raise ValueError("observed must be binary")
+    require_observed_support(probabilities, np.flatnonzero(observed))
     if probabilities.size > np.iinfo(np.int32).max:
         raise ValueError("cell count exceeds the CUDA int32 index contract")
     n_samples = int(n_samples)
@@ -418,7 +421,7 @@ def full_score_donor_conditional_streaming(
 ):
     """Generate exact donor assignments by chunk and immediately score them."""
     a, w, D = _as_gene_arrays(a, w, D)
-    observed_indices = np.asarray(observed_indices, dtype=np.int32)
+    observed_indices = observed_positions(observed_indices, a.shape[1])
     n_genes, n_cells = a.shape
     n_covariates = D.shape[1]
     B = int(B)
@@ -427,13 +430,8 @@ def full_score_donor_conditional_streaming(
         raise ValueError("Require at most 16 covariates and a valid side code")
     if B < 1 or gene_chunk_size < 1 or sample_index_offset < 0:
         raise ValueError("B and chunk sizes must be positive")
-    if (
-        observed_indices.size < 1
-        or np.any(observed_indices < 0)
-        or np.any(observed_indices >= n_cells)
-        or np.unique(observed_indices).size != observed_indices.size
-    ):
-        raise ValueError("observed indices must be unique valid cell positions")
+    if observed_indices.size < 1:
+        raise ValueError("At least one observed treated cell is required")
     probabilities = np.asarray(probabilities, dtype=np.float64).reshape(-1)
     donor_ids = np.asarray(donor_ids).reshape(-1)
     observed_binary = np.zeros(n_cells, dtype=np.uint8)

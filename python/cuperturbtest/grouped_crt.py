@@ -8,6 +8,7 @@ import numpy as np
 from .tail_comparison import reference_rows
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (DenominatorDiagnostics, InvalidDenominatorError,
+                          observed_positions, require_observed_support,
                           enforce_denominator_policy, validate_tolerances)
 from .philox import derive_philox_key
 from .raw_philox_crt import _FINALIZE_KERNEL
@@ -106,11 +107,13 @@ def full_score_grouped_philox_crt(a, w, D, probabilities, observed_by_group,
 
     observed = np.empty(n_pairs); observed_den = np.empty(n_pairs); observed_rel = np.empty(n_pairs)
     observed_bad = np.zeros(n_pairs, bool); observed_near = np.zeros(n_pairs, bool)
+    positions = {}
+    for group in np.unique(pair_group):
+        idx = observed_positions(observed_by_group[group], n_cells)
+        require_observed_support(probabilities[group], idx)
+        positions[group] = idx
     for pair in range(n_pairs):
-        idx = np.asarray(observed_by_group[pair_group[pair]])
-        if (idx.ndim != 1 or len(idx) != len(np.unique(idx)) or not np.issubdtype(idx.dtype, np.integer)
-                or np.any(idx < 0) or np.any(idx >= n_cells)):
-            raise ValueError("Observed indices must be unique valid integer cell positions")
+        idx = positions[pair_group[pair]]
         gene = pair_gene[pair]
         mass = w[gene, idx].sum(); coord = D[gene][:, idx].sum(axis=1)
         denominator = mass - np.square(coord).sum()

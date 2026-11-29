@@ -115,8 +115,24 @@ Inputs load_inputs(const std::string& directory, const std::string& mode) {
   x.w = read_binary<double>(directory + "/w-row-major.f64", matrix_size);
   x.D = read_binary<double>(directory + "/D-row-major.f64", matrix_size * x.covariates);
   x.observed_indices = read_binary<std::int32_t>(directory + "/observed-zero-based.i32");
+  std::vector<bool> treated(x.cells, false);
+  for (const auto cell : x.observed_indices) {
+    if (cell < 0 || cell >= x.cells || treated[cell]) {
+      throw std::runtime_error("Observed indices must be unique valid cell positions");
+    }
+    treated[cell] = true;
+  }
   if (mode == "high") {
     x.probabilities = read_binary<double>(directory + "/probabilities.f64", x.cells);
+    for (int cell = 0; cell < x.cells; ++cell) {
+      const auto p = x.probabilities[cell];
+      if (!std::isfinite(p) || p < 0 || p > 1) {
+        throw std::runtime_error("Probabilities must be finite and lie in [0, 1]");
+      }
+      if ((treated[cell] && p == 0) || (!treated[cell] && p == 1)) {
+        throw std::runtime_error("Observed assignment is outside the support of the supplied probabilities");
+      }
+    }
   }
   return x;
 }
