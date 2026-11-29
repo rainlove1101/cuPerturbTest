@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
 args <- commandArgs(trailingOnly = TRUE)
-project_root <- if (length(args) >= 1L) args[[1L]] else "/home/liuyq/jinleisun/cuPerturbTest"
+project_root <- if (length(args) >= 1L) args[[1L]] else getwd()
 raw_dir <- file.path(project_root, "data", "raw", "papalexi-2021-eccite")
 extracted_dir <- file.path(raw_dir, "extracted")
 output_dir <- file.path(project_root, "data", "processed", "papalexi-2021-eccite")

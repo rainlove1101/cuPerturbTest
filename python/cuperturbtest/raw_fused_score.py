@@ -7,6 +7,7 @@ from time import perf_counter
 import cupy as cp
 import numpy as np
 
+from .tail_comparison import reference_rows, CUDA_RADIUS
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (
     DenominatorDiagnostics,
@@ -16,7 +17,7 @@ from .diagnostics import (
 )
 
 
-_CUDA_SOURCE = r"""
+_CUDA_SOURCE = CUDA_RADIUS + r"""
 __device__ __forceinline__ double atomic_min_double(double* address, double value) {
   unsigned long long* bits = (unsigned long long*)address;
   unsigned long long old = *bits;
@@ -103,8 +104,11 @@ void fused_sparse_full_score(
     atomicAdd(&denominator_near_zero[gene], 1ULL);
   }
   const double statistic = numerator / sqrt(denominator);
-  const bool left_loss = statistic <= observed[gene];
-  const bool right_loss = statistic >= observed[gene];
+  // Count overlap in both tails when the exact score ordering is unresolved.
+  const double slack = observed[n_genes + gene] + score_radius(
+      statistic, denominator, observed[2 * n_genes + gene], observed[3 * n_genes + gene]);
+  const bool left_loss = statistic - observed[gene] <= slack;
+  const bool right_loss = observed[gene] - statistic <= slack;
   if ((side_code == -1 || side_code == 0) && left_loss) {
     atomicAdd(&counts_left[gene], 1ULL);
   }
@@ -179,6 +183,7 @@ def full_score_fused_indices(
         denominator_absolute_tolerance,
         denominator_relative_tolerance,
     )
+    tail_ref = reference_rows(a, w, D, observed_host, observed_denominator)
     if fail_on_nonpositive_denominator and np.any(observed_nonpositive):
         raise InvalidDenominatorError(
             f"Nonpositive observed full-score denominator for "
@@ -209,7 +214,7 @@ def full_score_fused_indices(
         a_device = cp.asarray(np.ascontiguousarray(a[gene_start:gene_stop]))
         w_device = cp.asarray(np.ascontiguousarray(w[gene_start:gene_stop]))
         D_device = cp.asarray(np.ascontiguousarray(D[gene_start:gene_stop]))
-        observed_device = cp.asarray(observed_host[gene_start:gene_stop])
+        observed_device = cp.asarray(np.ascontiguousarray(tail_ref[:, gene_start:gene_stop]))
         left_device = cp.zeros(block_genes, dtype=cp.uint64)
         right_device = cp.zeros(block_genes, dtype=cp.uint64)
         nonpositive_device = cp.zeros(block_genes, dtype=cp.uint64)

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <omp.h>
+#include "../python/cuperturbtest/score_comparison.h"
 
 namespace {
 
@@ -133,7 +134,8 @@ void accumulate_cell(const Inputs& x, int cell, std::vector<double>& numerator,
   }
 }
 
-std::vector<double> score_indices(const Inputs& x, const std::vector<std::int32_t>& indices) {
+std::vector<double> score_indices(const Inputs& x, const std::vector<std::int32_t>& indices,
+                                  std::vector<double>& denominators) {
   std::vector<double> numerator(x.genes), mass(x.genes);
   std::vector<double> coordinates(static_cast<std::size_t>(x.genes) * x.covariates);
   for (const int cell : indices) accumulate_cell(x, cell, numerator, mass, coordinates);
@@ -148,6 +150,7 @@ std::vector<double> score_indices(const Inputs& x, const std::vector<std::int32_
     if (!(denominator > 0.0) || !std::isfinite(denominator)) {
       throw std::runtime_error("Nonpositive observed denominator");
     }
+    denominators[gene] = denominator;
     scores[gene] = numerator[gene] / std::sqrt(denominator);
   }
   return scores;
@@ -155,8 +158,28 @@ std::vector<double> score_indices(const Inputs& x, const std::vector<std::int32_
 
 std::vector<std::uint64_t> run_backend(const Inputs& x, const std::string& mode,
                                        std::uint64_t B, std::uint64_t seed,
-                                       const std::vector<double>& observed) {
+                                       const std::vector<double>& observed,
+                                       const std::vector<double>& observed_den) {
   std::vector<std::uint64_t> counts(x.genes, 0);
+  std::vector<double> num_error(x.genes), den_error(x.genes), obs_radius(x.genes);
+  const double factor = 32.0 * (x.cells + x.covariates + 8.0) * std::numeric_limits<double>::epsilon();
+  for (int g = 0; g < x.genes; ++g) {
+    const auto offset = static_cast<std::size_t>(g) * x.cells;
+    double a_norm = 0.0, w_norm = 0.0, projection_norm = 0.0;
+    for (int i = 0; i < x.cells; ++i) {
+      a_norm += std::abs(x.a[offset+i]);
+      w_norm += std::abs(x.w[offset+i]);
+    }
+    for (int q = 0; q < x.covariates; ++q) {
+      double norm = 0.0;
+      const auto base = (static_cast<std::size_t>(g)*x.covariates+q)*x.cells;
+      for (int i = 0; i < x.cells; ++i) norm += std::abs(x.D[base+i]);
+      projection_norm += norm * norm;
+    }
+    num_error[g] = factor * a_norm;
+    den_error[g] = factor * (w_norm + projection_norm);
+    obs_radius[g] = score_radius(observed[g], observed_den[g], num_error[g], den_error[g]);
+  }
   int invalid = 0;
 #pragma omp parallel
   {
@@ -196,8 +219,10 @@ std::vector<std::uint64_t> run_backend(const Inputs& x, const std::string& mode,
         if (!(denominator > 0.0) || !std::isfinite(denominator)) {
 #pragma omp atomic update
           invalid += 1;
-        } else if (numerator[gene] / std::sqrt(denominator) <= observed[gene]) {
-          ++local_counts[gene];
+        } else {
+          const double value = numerator[gene] / std::sqrt(denominator);
+          const double slack = obs_radius[gene] + score_radius(value, denominator, num_error[gene], den_error[gene]);
+          if (value - observed[gene] <= slack) ++local_counts[gene];
         }
       }
     }
@@ -226,9 +251,10 @@ int main(int argc, char** argv) {
     omp_set_dynamic(0);
     omp_set_num_threads(threads);
     const Inputs inputs = load_inputs(batch_dir, mode);
-    const auto observed = score_indices(inputs, inputs.observed_indices);
+    std::vector<double> observed_den(inputs.genes);
+    const auto observed = score_indices(inputs, inputs.observed_indices, observed_den);
     const auto started = std::chrono::steady_clock::now();
-    const auto counts = run_backend(inputs, mode, B, key, observed);
+    const auto counts = run_backend(inputs, mode, B, key, observed, observed_den);
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
 
     std::ofstream output(argv[6]);

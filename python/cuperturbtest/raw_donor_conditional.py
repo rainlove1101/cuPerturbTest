@@ -8,6 +8,7 @@ from time import perf_counter
 import cupy as cp
 import numpy as np
 
+from .tail_comparison import reference_rows
 from .conditional_bernoulli import exponential_tilt
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (
@@ -455,6 +456,7 @@ def full_score_donor_conditional_streaming(
         denominator_absolute_tolerance,
         denominator_relative_tolerance,
     )
+    tail_ref = reference_rows(a, w, D, observed, observed_denominator)
     if fail_on_nonpositive_denominator and np.any(observed_nonpositive):
         raise InvalidDenominatorError(
             "Nonpositive observed full-score denominator for "
@@ -535,7 +537,7 @@ def full_score_donor_conditional_streaming(
             a_device = cp.asarray(np.ascontiguousarray(a[gene_start:gene_stop]))
             w_device = cp.asarray(np.ascontiguousarray(w[gene_start:gene_stop]))
             D_device = cp.asarray(np.ascontiguousarray(D[gene_start:gene_stop]))
-            observed_device = cp.asarray(observed[gene_start:gene_stop])
+            observed_device = cp.asarray(np.ascontiguousarray(tail_ref[:, gene_start:gene_stop]))
             left_device = cp.zeros(block_genes, dtype=cp.uint64)
             right_device = cp.zeros(block_genes, dtype=cp.uint64)
             nonpositive_device = cp.zeros(block_genes, dtype=cp.uint64)

@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
 args <- commandArgs(trailingOnly = TRUE)
-project_root <- if (length(args) >= 1L) args[[1L]] else "/home/liuyq/jinleisun/cuPerturbTest"
+project_root <- if (length(args) >= 1L) args[[1L]] else getwd()
 input_path <- file.path(
   project_root, "data", "raw", "gse190604",
   "HuTcellsCRISPRaPerturbSeq_Re-stimulated.h5Seurat"

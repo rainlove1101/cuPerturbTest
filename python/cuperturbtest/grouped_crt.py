@@ -5,6 +5,7 @@ from time import perf_counter
 import cupy as cp
 import numpy as np
 
+from .tail_comparison import reference_rows
 from .cupy_full_score import FullScoreResult, _as_gene_arrays
 from .diagnostics import (DenominatorDiagnostics, InvalidDenominatorError,
                           enforce_denominator_policy, validate_tolerances)
@@ -123,7 +124,7 @@ def full_score_grouped_philox_crt(a, w, D, probabilities, observed_by_group,
         raise InvalidDenominatorError(f"Nonpositive observed full-score denominator for {observed_bad.sum()} pair(s)")
 
     static = (a.nbytes+w.nbytes+D.nbytes+probabilities.nbytes +
-              pair_gene.nbytes+pair_group.nbytes+n_groups*8+n_pairs*8)
+              pair_gene.nbytes+pair_group.nbytes+n_groups*8+n_pairs*4*8)
     per_sample = n_pairs*(q+2)*8
     available = budget-static
     if available < per_sample:
@@ -134,7 +135,7 @@ def full_score_grouped_philox_crt(a, w, D, probabilities, observed_by_group,
     D_d=cp.asarray(np.ascontiguousarray(D)); p_d=cp.asarray(np.ascontiguousarray(probabilities))
     pg_d=cp.asarray(pair_gene); pgrp_d=cp.asarray(pair_group)
     seeds_d=cp.asarray(np.asarray([derive_philox_key(seed, sid) for sid in stream_ids], dtype=np.uint64))
-    obs_d=cp.asarray(observed)
+    obs_d=cp.asarray(reference_rows(a, w, D, observed, observed_den, pair_gene))
     left=np.zeros(n_pairs,np.uint64); right=np.zeros(n_pairs,np.uint64)
     bad=np.zeros(n_pairs,np.uint64); near=np.zeros(n_pairs,np.uint64)
     min_den=np.full(n_pairs,np.inf); min_rel=np.full(n_pairs,np.inf)

@@ -10,6 +10,7 @@ import numpy as np
 
 from .diagnostics import DenominatorDiagnostics
 from .scheduler import ChunkPlan
+from .tail_comparison import component_errors, radius
 
 
 @dataclass
@@ -56,7 +57,7 @@ def _score_tile(
     denominator_squared = weighted_mass - cp.sum(
         projection_coordinates * projection_coordinates, axis=2
     )
-    return numerator / cp.sqrt(denominator_squared)
+    return numerator / cp.sqrt(denominator_squared), denominator_squared
 
 
 def _materialize_tile(
@@ -128,20 +129,25 @@ def full_score_chunked(
         a_device = cp.asarray(a[gene_start:gene_stop])
         w_device = cp.asarray(w[gene_start:gene_stop])
         D_device = cp.asarray(D[gene_start:gene_stop])
-        observed_block = _score_tile(observed_assignment, a_device, w_device, D_device)[0]
+        observed_tile, observed_den = _score_tile(observed_assignment, a_device, w_device, D_device)
+        observed_block = observed_tile[0]
+        en, ed = (cp.asarray(v) for v in component_errors(
+            a[gene_start:gene_stop], w[gene_start:gene_stop], D[gene_start:gene_stop]))
+        observed_radius = radius(cp, observed_block, observed_den[0], en, ed)
         observed[gene_start:gene_stop] = cp.asnumpy(observed_block)
 
         for sample_start in range(0, B, resample_chunk_size):
             sample_stop = min(sample_start + resample_chunk_size, B)
             assignment = _materialize_tile(offsets, indices, sample_start, sample_stop, n_cells)
-            null_block = _score_tile(assignment, a_device, w_device, D_device)
+            null_block, null_den = _score_tile(assignment, a_device, w_device, D_device)
+            slack = observed_radius + radius(cp, null_block, null_den, en, ed)
             if side_code in (-1, 0):
                 counts_left[gene_start:gene_stop] += cp.asnumpy(
-                    cp.sum(null_block <= observed_block[None, :], axis=0)
+                    cp.sum(null_block - observed_block <= slack, axis=0)
                 )
             if side_code in (0, 1):
                 counts_right[gene_start:gene_stop] += cp.asnumpy(
-                    cp.sum(null_block >= observed_block[None, :], axis=0)
+                    cp.sum(observed_block - null_block <= slack, axis=0)
                 )
             if null_output is not None:
                 null_output[sample_start:sample_stop, gene_start:gene_stop] = cp.asnumpy(null_block)
