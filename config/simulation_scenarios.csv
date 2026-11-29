@@ -1,0 +1,15 @@
+scenario,mode,n_cells,prevalence,donors,batch_confounding,dispersion,dropout,log_effect,assignment_model,adjust_donor,adjust_batch,replicates,expected_null_valid
+low_uniform_null,low,2000,0.05,1,0,0.2,0,0,uniform,1,1,5000,1
+low_uniform_donor_dropout_null,low,2000,0.02,8,1,1.0,0.4,0,uniform,1,1,5000,1
+low_uniform_small_n_null,low,500,0.1,1,0,0.2,0,0,uniform,1,1,3000,1
+low_uniform_sparse_large_null,low,10000,0.005,8,1,2.0,0.6,0,uniform,1,1,2000,1
+low_donor_fixed_unadjusted_null,low,2000,0.05,8,1,0.5,0,0,donor_fixed,0,0,2000,0
+low_uniform_power,low,2000,0.02,8,1,0.5,0.2,-0.5,uniform,1,1,1000,0
+low_uniform_weak_power,low,2000,0.05,8,1,0.5,0.2,-0.25,uniform,1,1,1000,0
+high_correct_null,high,2000,0.05,1,0,0.2,0,0,correct,1,1,5000,1
+high_correct_confound_dropout_null,high,2000,0.02,8,1,1.0,0.4,0,correct,1,1,5000,1
+high_correct_small_n_null,high,500,0.1,1,0,0.2,0,0,correct,1,1,3000,1
+high_correct_sparse_large_null,high,10000,0.005,8,1,2.0,0.6,0,correct,1,1,2000,1
+high_constant_misspecified_null,high,2000,0.05,8,1,0.5,0,0,constant,0,0,2000,0
+high_correct_power,high,2000,0.02,8,1,0.5,0.2,-0.5,correct,1,1,1000,0
+high_correct_weak_power,high,2000,0.02,8,1,0.5,0.2,-0.2,correct,1,1,1000,0

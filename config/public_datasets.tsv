@@ -1,0 +1,15 @@
+dataset_id	moi	role	source	remote_file	expected_bytes
+xie-2019	high	third-screen	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE129837&format=file	GSE129837-geo_RAW.tar	432896000
+xie-2019	high	guide-annotations	https://ars.els-cdn.com/content/image/1-s2.0-S2211124719313956-mmc2.xlsx	all_oligos.xlsx	404866
+papalexi-2021-eccite	low	primary-low-moi	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE153056&format=file	GSE153056_RAW.tar	128317440
+papalexi-2021-eccite	low	metadata	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE153056&format=file&file=GSE153056_ECCITE_metadata.tsv.gz	GSE153056_ECCITE_metadata.tsv.gz	1061834
+gasperini-2019-pilot-highmoi	high	primary-high-moi	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE120861&format=file&file=GSE120861_pilot_highmoi_screen.cds.rds.gz	GSE120861_pilot_highmoi_screen.cds.rds.gz	442531392
+gasperini-2019-pilot-highmoi	high	cell-ids	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE120861&format=file&file=GSE120861_pilot_highmoi_screen.cells.txt.gz	GSE120861_pilot_highmoi_screen.cells.txt.gz	223497
+gasperini-2019-pilot-highmoi	high	gene-ids	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE120861&format=file&file=GSE120861_pilot_highmoi_screen.genes.txt.gz	GSE120861_pilot_highmoi_screen.genes.txt.gz	106535
+gasperini-2019-pilot-highmoi	high	cell-and-guide-metadata	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE120861&format=file&file=GSE120861_pilot_highmoi_screen.phenoData.txt.gz	GSE120861_pilot_highmoi_screen.phenoData.txt.gz	17076883
+gasperini-2019-pilot-highmoi	high	guide-groups	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE120861&format=file&file=GSE120861_grna_groups.pilot.txt.gz	GSE120861_grna_groups.pilot.txt.gz	38546
+gasperini-2019-pilot-highmoi	high	published-pairs	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE120861&format=file&file=GSE120861_gene_gRNAgroup_pair_table.pilot.txt.gz	GSE120861_gene_gRNAgroup_pair_table.pilot.txt.gz	9975141
+gse314342-four-donor	low	stim8hr-donor-1	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE314342&format=file&file=GSM9393828_CD4i_R1L01_D1_Stim8hr_sample_filtered_feature_bc_matrix.h5	GSM9393828_CD4i_R1L01_D1_Stim8hr_sample_filtered_feature_bc_matrix.h5	670268411
+gse314342-four-donor	low	stim8hr-donor-2	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE314342&format=file&file=GSM9393828_CD4i_R1L01_D2_Stim8hr_sample_filtered_feature_bc_matrix.h5	GSM9393828_CD4i_R1L01_D2_Stim8hr_sample_filtered_feature_bc_matrix.h5	737339335
+gse314342-four-donor	low	stim8hr-donor-3	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE314342&format=file&file=GSM9393851_CD4i_R2L01_D3_Stim8hr_sample_filtered_feature_bc_matrix.h5	GSM9393851_CD4i_R2L01_D3_Stim8hr_sample_filtered_feature_bc_matrix.h5	584005169
+gse314342-four-donor	low	stim8hr-donor-4	https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE314342&format=file&file=GSM9393851_CD4i_R2L01_D4_Stim8hr_sample_filtered_feature_bc_matrix.h5	GSM9393851_CD4i_R2L01_D4_Stim8hr_sample_filtered_feature_bc_matrix.h5	557744550
