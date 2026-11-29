@@ -5,7 +5,7 @@ import cuperturbtest as cpt
 
 
 def test_version_and_cpu_import():
-    assert cpt.__version__ == "0.2.4"
+    assert cpt.__version__ == "0.2.5"
 
 
 def test_philox_golden_vector():

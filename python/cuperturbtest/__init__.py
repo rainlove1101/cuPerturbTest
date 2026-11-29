@@ -27,7 +27,7 @@ from .philox import (
 )
 from .scheduler import ChunkPlan, MemoryBudgetError, plan_high_moi_chunks, plan_low_moi_chunks
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 
 _LAZY_GPU = {
     "DonorConditionalInference": (".donor_inference", "DonorConditionalInference"),

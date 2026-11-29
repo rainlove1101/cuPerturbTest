@@ -8,7 +8,9 @@ from time import perf_counter
 import cupy as cp
 import numpy as np
 
-from .diagnostics import DenominatorDiagnostics, observed_positions, sparse_assignments
+from .diagnostics import (
+    DenominatorDiagnostics, InvalidDenominatorError, observed_positions, sparse_assignments,
+)
 from .scheduler import ChunkPlan
 from .tail_comparison import component_errors, radius
 
@@ -50,6 +52,7 @@ def _score_tile(
     a: cp.ndarray,
     w: cp.ndarray,
     D: cp.ndarray,
+    label: str,
 ) -> tuple[cp.ndarray, cp.ndarray]:
     numerator = assignment @ a.T
     weighted_mass = assignment @ w.T
@@ -57,7 +60,13 @@ def _score_tile(
     denominator_squared = weighted_mass - cp.sum(
         projection_coordinates * projection_coordinates, axis=2
     )
-    return numerator / cp.sqrt(denominator_squared), denominator_squared
+    invalid = ~cp.isfinite(denominator_squared) | (denominator_squared <= 0)
+    if bool(cp.any(invalid)):
+        raise InvalidDenominatorError(f"Nonpositive or nonfinite {label} full-score denominator")
+    scores = numerator / cp.sqrt(denominator_squared)
+    if not bool(cp.all(cp.isfinite(scores))):
+        raise ValueError(f"Nonfinite {label} full score")
+    return scores, denominator_squared
 
 
 def _materialize_tile(
@@ -92,6 +101,8 @@ def full_score_chunked(
 ) -> FullScoreResult:
     """Compute full scores without materializing the complete B-by-N matrix."""
     a, w, D = _as_gene_arrays(a, w, D)
+    if not (np.isfinite(a).all() and np.isfinite(w).all() and np.isfinite(D).all()) or np.any(w < 0):
+        raise ValueError("Dense score components must be finite and weights nonnegative")
     observed_indices = observed_positions(observed_indices, a.shape[1])
     offsets, indices = sparse_assignments(synthetic_offsets, synthetic_indices, a.shape[1])
     if side_code not in (-1, 0, 1):
@@ -119,7 +130,7 @@ def full_score_chunked(
         a_device = cp.asarray(a[gene_start:gene_stop])
         w_device = cp.asarray(w[gene_start:gene_stop])
         D_device = cp.asarray(D[gene_start:gene_stop])
-        observed_tile, observed_den = _score_tile(observed_assignment, a_device, w_device, D_device)
+        observed_tile, observed_den = _score_tile(observed_assignment, a_device, w_device, D_device, "observed")
         observed_block = observed_tile[0]
         en, ed = (cp.asarray(v) for v in component_errors(
             a[gene_start:gene_stop], w[gene_start:gene_stop], D[gene_start:gene_stop]))
@@ -129,7 +140,7 @@ def full_score_chunked(
         for sample_start in range(0, B, resample_chunk_size):
             sample_stop = min(sample_start + resample_chunk_size, B)
             assignment = _materialize_tile(offsets, indices, sample_start, sample_stop, n_cells)
-            null_block, null_den = _score_tile(assignment, a_device, w_device, D_device)
+            null_block, null_den = _score_tile(assignment, a_device, w_device, D_device, "null")
             slack = observed_radius + radius(cp, null_block, null_den, en, ed)
             if side_code in (-1, 0):
                 counts_left[gene_start:gene_stop] += cp.asnumpy(
