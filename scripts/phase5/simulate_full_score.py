@@ -118,8 +118,9 @@ def simulate_replicate(scenario: dict[str, str], replicate: int):
         used_probability = None
     else:
         x = (rng.random(n) < true_probability).astype(float)
-        if not np.any(x):
-            x[np.argmax(true_probability)] = 1.0
+        if not np.any(x) or np.all(x):
+            raise ValueError(f"Undefined Bernoulli comparison in {scenario['scenario']} "
+                             f"replicate {replicate}: one observed arm is empty")
         observed = np.flatnonzero(x).astype(np.int32)
         if scenario["assignment_model"] == "correct":
             used_probability = true_probability
